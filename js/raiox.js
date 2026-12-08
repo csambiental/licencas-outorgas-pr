@@ -374,6 +374,7 @@ ${Object.keys(ops).length ? `<h2>7. ${r.finalidade === 'Prospecção' ? 'Oportun
     const gTok = t => gNorm(t).split(' ').filter(w => w.length >= 4 && !G_STOP.has(w));
     const G_EQUIV = [/SEMENT|BENEFICIAMENTO DE GR|ARMAZEN|SECAGEM|SILO|CEREAL/, /COMBUSTIVE|ABASTECIMENTO/, /AVICULT|AVIARIO|FRANGO|\bAVES\b/, /SUINOCULT|SUINO/, /BOVINOCULT|CONFINAMENTO|BOVINO|LEITE|ORDENHA/,
         /PISCICULT|AQUICULT|PEIXE/, /LAVADOR|LAVAGEM/, /IRRIGA/, /LATIC/, /ABATE|FRIGOR/];
+    const G_MAX_DF = 4; // termo presente em mais de 4 titulares distintos nos municípios do titular é genérico
     const gClasse = a => G_EQUIV.findIndex(re => re.test(gNorm(a)));
     R.empreendimento = function (ref, dados, munGeo, op) {
         op = op || {};
@@ -382,7 +383,10 @@ ${Object.keys(ops).length ? `<h2>7. ${r.finalidade === 'Prospecção' ? 'Oportun
         // grupo: titulares informados pelo analista ou sugeridos pelo nome (mesmo sobrenome/razão) nos municípios onde o titular consultado tem registros
         const inf = (op.titulares || []).map(t => String(t).trim()).filter(Boolean);
         const munsTit = new Set(dados.filter(d => d.lic.some(x => R.chaveNome(x.n) === chave) || d.out.some(x => R.chaveNome(x.nome) === chave)).map(d => d.cod));
-        const tk = new Set([ref.nome, ...inf].flatMap(gTok)), chInf = new Set(inf.map(R.chaveNome));
+        // só termos distintivos: palavra usada por muitos titulares diferentes (ex.: COMERCIAL, VEICULOS) não indica grupo
+        const df = new Map(), vistos = new Set();
+        for (const d of dados) { if (!munsTit.has(d.cod)) continue; for (const n of d.lic.map(x => x.n).concat(d.out.map(x => x.nome))) { const c = R.chaveNome(n || ''); if (!n || vistos.has(c)) continue; vistos.add(c); for (const w of new Set(gTok(n))) df.set(w, (df.get(w) || 0) + 1); } }
+        const chInf = new Set(inf.map(R.chaveNome)), prenome = pf ? gNorm(ref.nome).split(' ')[0] : '', tk = new Set(gTok(ref.nome).filter(w => w !== prenome).filter(w => (df.get(w) || 0) <= G_MAX_DF).concat(inf.flatMap(gTok)));
         const doGrupo = (n, cod) => { const c = R.chaveNome(n); if (c === chave || chInf.has(c)) return true; if (op.semGrupo || G_PUB.test(gNorm(n))) return false;
             if (!inf.length && !munsTit.has(cod)) return false; return gTok(n).some(w => tk.has(w)); };
         let lic = [], out = [];
