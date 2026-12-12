@@ -378,7 +378,8 @@ ${Object.keys(ops).length ? `<h2>7. ${r.finalidade === 'Prospecção' ? 'Oportun
     R.empreendimento = function (ref, dados, munGeo, op) {
         op = op || {};
         const chave = R.chaveNome(ref.nome), pf = provavelPF(ref.nome), hoje = new Date();
-        const so = pf || op.soMunicipio;
+        const porCPF = op.cnpj && String(op.cnpj).replace(/\D/g, '').length === 11;   // consulta pelo CPF: a identidade já está confirmada no IAT, então vale o Paraná inteiro
+        const so = (pf && !porCPF) || op.soMunicipio;
         // grupo: titulares informados pelo analista ou sugeridos pelo nome (mesmo sobrenome/razão) nos municípios onde o titular consultado tem registros
         const inf = (op.titulares || []).map(t => String(t).trim()).filter(Boolean);
         const munsTit = new Set(dados.filter(d => d.lic.some(x => R.chaveNome(x.n) === chave) || d.out.some(x => R.chaveNome(x.nome) === chave)).map(d => d.cod));

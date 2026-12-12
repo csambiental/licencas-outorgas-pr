@@ -127,7 +127,7 @@ if (args.contatos) {
 }
 let r;
 if (MODO_EMP) {
-    op.soMunicipio = !!args['so-municipio']; op.cnpj = args.cnpj || '';
+    op.soMunicipio = !!args['so-municipio']; op.cnpj = args.cnpj || ''; op.semGrupo = !!args['sem-grupo'];   // só o titular consultado (e os informados), sem sugerir parentes pelo sobrenome
     op.titulares = String(args.titulares || process.env.TITULARES || '').split('||').map(t => t.trim()).filter(Boolean);   // grupo informado pelo analista
     r = RaioX.empreendimento(ref, dados, munGeo, op);
     if (r.unidades.length) {   // vizinhos para o entorno de 1 km
