@@ -400,7 +400,7 @@ ${Object.keys(ops).length ? `<h2>7. ${r.finalidade === 'Prospecção' ? 'Oportun
             if (y) x.suc = { s: y.s, d: y.d, va: y.va, a: y.a, n: y.n, tipo: mesma ? 'mesma atividade' : 'atividade equivalente' };
         }
         // refinamento por CNPJ (quando os contatos da Área CS foram anexados em x.ct)
-        let vinculo = 'nome do titular normalizado' + (so ? ' no município' : ' em todo o Paraná') + (grupoNomes.length > 1 ? ' + titulares do mesmo grupo' : '');
+        let vinculo = 'nome do titular normalizado' + (so ? ' no município' : ' em todo o Paraná') + (new Set(grupoNomes.map(R.chaveNome)).size > 1 ? ' + titulares do mesmo grupo' : '');
         if (op.cnpj) {
             const raiz = String(op.cnpj).replace(/\D/g, '').slice(0, 8);
             const ok = x => x.grp || !x.ct || !x.ct.cnpj || x.ct.cnpj.replace(/\D/g, '').startsWith(raiz);
