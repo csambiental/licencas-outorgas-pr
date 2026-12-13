@@ -140,11 +140,12 @@
             <p class="rot">${esc(ref.nome)}</p>
             <div class="rxform"><label class="rot">Finalidade</label>
             <select id="empFin"><option value="Diagnóstico">Pré-diagnóstico técnico</option><option value="Entrega">Entrega ao cliente</option>${interno ? '<option value="Prospecção">Prospecção comercial (uso interno)</option>' : ''}</select>
-            <label class="rot"><input type="checkbox" id="empSoMun"> Só neste município (evita homônimos e outras filiais)</label></div>
+            <label class="rot"><input type="checkbox" id="empSoMun"> Só neste município (evita homônimos e outras filiais)</label>
+            ${RaioX.provavelPF(ref.nome) ? '<label class="rot"><input type="checkbox" id="empTodosPF"> Pessoa física: juntar todos os municípios com exatamente este nome (relatório unificado – conferir homônimos)</label>' : ''}</div>
             ${interno ? '' : '<p class="rot">Entre na 🔒 Área CS para reunir as unidades pelo CNPJ e ver CNAE, porte e endereço.</p>'}
             <div id="empRes"><p class="dica">Reunindo licenças e outorgas do titular em todo o Paraná…</p></div>`;
         document.getElementById('empVoltar').onclick = () => { el.hidden = true; document.getElementById(munSel ? 'municipio' : 'estado').hidden = false; };
-        document.getElementById('empFin').onchange = calcularEmp; document.getElementById('empSoMun').onchange = calcularEmp;
+        document.getElementById('empFin').onchange = calcularEmp; document.getElementById('empSoMun').onchange = calcularEmp; const tpf = document.getElementById('empTodosPF'); if (tpf) tpf.onchange = calcularEmp;
         await calcularEmp();
     }
     async function cdsTitular(nome) {
@@ -158,7 +159,8 @@
     }
     // cálculo reaproveitado pelo painel e pela emissão direta no balão
     async function calcEmp(ref, op) {
-        let cods = RaioX.provavelPF(ref.nome) ? [ref.cod] : await cdsTitular(ref.nome);
+        if (op.todosPF) op.semGrupo = true;   // PF unificada: só o nome exato, sem puxar parentes pelo sobrenome
+        let cods = RaioX.provavelPF(ref.nome) && !op.todosPF ? [ref.cod] : await cdsTitular(ref.nome);
         if (!cods.includes(ref.cod)) cods.push(ref.cod);
         if (cods.length > 40 && !op.soMunicipio) op.soMunicipio = true;
         if (op.soMunicipio) cods = [ref.cod];
@@ -179,7 +181,7 @@
     async function calcularEmp() {
         const ref = refEmp, box = document.getElementById('empRes');
         const fin = document.getElementById('empFin').value;
-        const op = { finalidade: fin, soMunicipio: document.getElementById('empSoMun').checked, anonimizar: fin === 'Entrega', contatos: fin === 'Prospecção' && !!CHAVE, logo: new URL('logo.png', location.href).href, link: linkEmp(ref) };
+        const op = { finalidade: fin, soMunicipio: document.getElementById('empSoMun').checked, todosPF: !!(document.getElementById('empTodosPF') || {}).checked, anonimizar: fin === 'Entrega', contatos: fin === 'Prospecção' && !!CHAVE, logo: new URL('logo.png', location.href).href, link: linkEmp(ref) };
         empRes = await calcEmp(ref, op);
         if (op.soMunicipio) document.getElementById('empSoMun').checked = true;
         const e = empRes, k = e.k;
