@@ -646,7 +646,7 @@ ${cond.length ? `<p>${cond.length} condicionante(s) identificada(s); ${cond.filt
         const matriz = (e.matriz || []).filter(m => m.st !== 'Conforme'), linhas = [], usado = new Set();
         const nPend = id => N.findIndex(n => n.id === id) + 1;
         const qtdDe = (m) => {   // quantidade de documentos citados na evidência (licenças/outorgas separadas por "; ")
-            const k = String(m.evid || '').split(/;\s*/).filter(t => /\d/.test(t)).length; return Math.max(1, k);
+            const k = String(m.evid || '').split(/;\s*(?=\[|[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/).filter(t => /\d/.test(t)).length; return Math.max(1, k);   // "; prazo …" (minúscula) continua o mesmo documento
         };
         for (const sv of S) {
             if (sv.sempre) { linhas.push({ sv, pend: [], qtd: 1 }); usado.add(sv.id); continue; }
