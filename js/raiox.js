@@ -662,6 +662,23 @@ ${cond.length ? `<p>${cond.length} condicionante(s) identificada(s); ${cond.filt
         });
         return { linhas: out, total: out.reduce((t, l) => t + (l.valor || 0), 0), pendente: out.some(l => l.valor == null), obs: P.observacoes || [], validade: P.validade_dias || 30 };
     };
+    // bloco "Proposta e aceite" (vai junto com o orçamento; P.aceite === false desliga)
+    const rxAceiteHtml = (O, P, contratante) => {
+        if (!P || P.aceite === false) return '';
+        const hj = new Date(), ate = new Date(hj.getTime() + (O.validade || 30) * 864e5), d = x => x.toLocaleDateString('pt-BR');
+        const L = (r, w) => `<div style="flex:1 1 ${w || 220}px;min-width:0"><div style="border-bottom:1px solid #555;height:26px;padding:0 2px 2px;display:flex;align-items:flex-end">${r && r.v ? esc(r.v) : ''}</div><div style="font-size:8.5pt;color:#555;margin-top:2px">${esc(r.t)}</div></div>`;
+        const C = P.condicoes || [];
+        return `<div style="break-inside:avoid;page-break-inside:avoid;margin-top:14px;border:1.5px solid #2e6b4f;border-radius:6px;padding:12px 16px">
+  <div style="font-weight:700;font-size:11.5pt;color:#2e6b4f;margin-bottom:4px">Proposta de serviços e aceite</div>
+  <div style="font-size:9pt;color:#444;margin-bottom:6px">Proposta emitida em ${d(hj)}, válida até ${d(ate)}. Os valores acima são estimados a partir desta análise e confirmados na vistoria e na conferência documental.</div>
+  ${C.length ? `<div style="font-size:9pt;margin-bottom:6px"><b>Condições</b><ul style="margin:3px 0 0 18px;padding:0">${C.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+  <div style="font-size:9.5pt;margin:8px 0 4px">Serviços aceitos (marque na coluna <b>Contratar</b> da tabela ou indique os números): <span style="display:inline-block;min-width:200px;border-bottom:1px solid #555">&nbsp;</span></div>
+  <div style="font-size:9.5pt;margin:6px 0 10px">Declaro que li este relatório e aceito a contratação dos serviços indicados, pelos valores e nas condições desta proposta.</div>
+  <div style="display:flex;flex-wrap:wrap;gap:14px 24px">${L({ t: 'Contratante (nome ou razão social)', v: contratante || '' }, 320)}${L({ t: 'CPF / CNPJ' }, 160)}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:14px 24px;margin-top:12px">${L({ t: 'Local e data' }, 200)}${L({ t: 'Assinatura do contratante' }, 280)}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:14px 24px;margin-top:12px">${L({ t: 'CS Consultoria Ambiental – responsável comercial' }, 280)}${L({ t: 'Data' }, 160)}</div>
+</div>`;
+    };
     const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     R.relatorioEmpreendimentoHTML = function (e, op) {
         op = op || {};
@@ -828,10 +845,10 @@ ${sec('Plano de ação sugerido', 'Adequações priorizadas, documentos para a F
   ${N.map((n, i) => `<tr><td><b>${i + 1}</b></td><td class="nw"><span class="rx-sw" style="background:${ROT[n.prior][1]}"></span>${ROT[n.prior][0]}${n.fase === 2 ? '<br><span class="hint">Fase 2</span>' : ''}</td><td>${esc(n.tema)}<br><span class="hint">${esc(n.id)}</span></td><td>${esc(n.achado)}</td><td>${esc(n.adequacao)}</td></tr>`).join('')}</tbody></table>
   <h4>Documentos a solicitar para a Fase 2</h4><ul class="doc">${e.docs.concat(['F. Acessos/comprovantes: CTF/APP (RAPP, TCFA, Certificado de Regularidade), SINIR (MTR, DMR, inventário), SGA-MR/SGA-IR']).map(d => `<li>${esc(d)}</li>`).join('')}</ul>
   ${(() => { const O = R.orcamentoEmpreendimento(e, N, op.precos); if (!O || !O.linhas.length) return '';
-      return `<h4>Serviços recomendados e investimento</h4><table class="tb"><thead><tr><th>Nº</th><th>Serviço</th><th>Atende os itens</th><th>Base de cálculo</th><th style="text-align:right">Valor</th></tr></thead><tbody>
-      ${O.linhas.map((l, i) => `<tr><td><b>${i + 1}</b></td><td><b>${esc(l.nome)}</b>${l.desc ? `<br><span class="hint">${esc(l.desc)}</span>` : ''}</td><td>${l.pend.length ? l.pend.join(', ') : '–'}</td><td>${esc(l.base)}</td><td style="text-align:right;white-space:nowrap">${l.valor == null ? 'sob consulta' : l.valor === 0 ? 'incluído' : `${l.ap ? 'a partir de ' : ''}${reais(l.valor)}`}</td></tr>`).join('')}
-      <tr><td colspan="4" style="text-align:right"><b>Total estimado${O.pendente ? ' (sem os itens sob consulta)' : ''}</b></td><td style="text-align:right;white-space:nowrap"><b>${reais(O.total)}</b></td></tr></tbody></table>
-      <p class="hint">Valores estimados a partir da análise remota (Fase 1), válidos por ${O.validade} dias. Escopo e quantidades são confirmados na Fase 2 (documentos e vistoria).${O.obs.length ? ' ' + O.obs.map(esc).join(' ') : ''}</p>`; })()}
+      return `<h4>Serviços recomendados e investimento</h4><table class="tb"><thead><tr><th>Nº</th><th>Serviço</th><th>Atende os itens</th><th>Base de cálculo</th><th style="text-align:right">Valor</th>${op.precos.aceite === false ? '' : '<th style="text-align:center">Contratar</th>'}</tr></thead><tbody>
+      ${O.linhas.map((l, i) => `<tr><td><b>${i + 1}</b></td><td><b>${esc(l.nome)}</b>${l.desc ? `<br><span class="hint">${esc(l.desc)}</span>` : ''}</td><td>${l.pend.length ? l.pend.join(', ') : '–'}</td><td>${esc(l.base)}</td><td style="text-align:right;white-space:nowrap">${l.valor == null ? 'sob consulta' : l.valor === 0 ? 'incluído' : `${l.ap ? 'a partir de ' : ''}${reais(l.valor)}`}</td>${op.precos.aceite === false ? '' : '<td style="text-align:center;font-size:13pt">☐</td>'}</tr>`).join('')}
+      <tr><td colspan="4" style="text-align:right"><b>Total estimado${O.pendente ? ' (sem os itens sob consulta)' : ''}</b></td><td style="text-align:right;white-space:nowrap"><b>${reais(O.total)}</b></td>${op.precos.aceite === false ? '' : '<td></td>'}</tr></tbody></table>
+      <p class="hint">Valores estimados a partir da análise remota (Fase 1), válidos por ${O.validade} dias. Escopo e quantidades são confirmados na Fase 2 (documentos e vistoria).${O.obs.length ? ' ' + O.obs.map(esc).join(' ') : ''}</p>${rxAceiteHtml(O, op.precos, e.pf ? '' : (e.titular || ''))}`; })()}
   <div class="obs"><b>Próximo passo com a CS:</b> Fase 2 – Diagnóstico Ambiental Empresarial completo (matriz CS Nível 1 com documentos, condicionantes e vistoria), índice ICMA e plano 5W2H, unificado com esta Fase 1.</div>${blocoCS}`)}
 
 ${sec('Licenças ambientais do titular', `IAT – SGA/SIA · ${F(e.lic.length)} registro(s)`, tl, true, 'A')}
