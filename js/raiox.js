@@ -639,6 +639,30 @@ ${cond.length ? `<p>${cond.length} condicionante(s) identificada(s); ${cond.filt
 <p class="hint">Leitura automática do texto do PDF: confira sempre com o documento original. O arquivo foi lido apenas no navegador e não foi enviado a nenhum servidor.</p>`;
         }).join('');
     };
+    // orçamento dos serviços de regularização empresarial (tabela de preços da CS, passada só na emissão interna: op.precos)
+    R.orcamentoEmpreendimento = function (e, N, P) {
+        if (!P || !Array.isArray(P.servicos)) return null;
+        const fora = new Set((P.excluir || []).map(String)), S = P.servicos.filter(x => !fora.has(x.id));
+        const matriz = (e.matriz || []).filter(m => m.st !== 'Conforme'), linhas = [], usado = new Set();
+        const nPend = id => N.findIndex(n => n.id === id) + 1;
+        const qtdDe = (m) => {   // quantidade de documentos citados na evidência (licenças/outorgas separadas por "; ")
+            const k = String(m.evid || '').split(/;\s*/).filter(t => /\d/.test(t)).length; return Math.max(1, k);
+        };
+        for (const sv of S) {
+            if (sv.sempre) { linhas.push({ sv, pend: [], qtd: 1 }); usado.add(sv.id); continue; }
+            const ms = matriz.filter(m => (sv.ids || []).includes(m.id) && (!sv.st || sv.st.includes(m.st)));
+            if (!ms.length) continue;
+            const qtd = sv.base === 'item' ? ms.reduce((a, m) => a + qtdDe(m), 0) : 1;
+            linhas.push({ sv, pend: ms.map(m => nPend(m.id)).filter(Boolean), qtd }); usado.add(sv.id);
+        }
+        const out = linhas.sort((a, b) => (a.sv.ordem || 99) - (b.sv.ordem || 99)).map(({ sv, pend, qtd }) => {
+            let v = sv.valor == null ? null : sv.base === 'item' ? sv.valor * qtd : sv.valor;
+            if (v != null && sv.minimo) v = Math.max(v, sv.minimo);
+            return { nome: sv.nome, desc: sv.descricao || '', pend, ap: !!sv.a_partir, valor: v, base: sv.base === 'item' ? `${qtd} ${qtd > 1 ? 'documentos' : 'documento'}${sv.valor == null ? '' : ` × ${reais(sv.valor)}`}` : sv.base === 'anual' ? 'por ano' : 'valor fechado' };
+        });
+        return { linhas: out, total: out.reduce((t, l) => t + (l.valor || 0), 0), pendente: out.some(l => l.valor == null), obs: P.observacoes || [], validade: P.validade_dias || 30 };
+    };
+    const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     R.relatorioEmpreendimentoHTML = function (e, op) {
         op = op || {};
         const agora = new Date(), G = R.checklistEmpreendimento(e), N = R.pendenciasEmpreendimento(e), AG = R.agendaEmpreendimento(e, agora), todos = G.flatMap(g => g.itens);
@@ -803,6 +827,11 @@ ${sec('Plano de ação sugerido', 'Adequações priorizadas, documentos para a F
   <table class="tb"><thead><tr><th>Nº</th><th>Prioridade</th><th>Tema</th><th>Situação encontrada</th><th>Ação / serviço</th></tr></thead><tbody>
   ${N.map((n, i) => `<tr><td><b>${i + 1}</b></td><td class="nw"><span class="rx-sw" style="background:${ROT[n.prior][1]}"></span>${ROT[n.prior][0]}${n.fase === 2 ? '<br><span class="hint">Fase 2</span>' : ''}</td><td>${esc(n.tema)}<br><span class="hint">${esc(n.id)}</span></td><td>${esc(n.achado)}</td><td>${esc(n.adequacao)}</td></tr>`).join('')}</tbody></table>
   <h4>Documentos a solicitar para a Fase 2</h4><ul class="doc">${e.docs.concat(['F. Acessos/comprovantes: CTF/APP (RAPP, TCFA, Certificado de Regularidade), SINIR (MTR, DMR, inventário), SGA-MR/SGA-IR']).map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+  ${(() => { const O = R.orcamentoEmpreendimento(e, N, op.precos); if (!O || !O.linhas.length) return '';
+      return `<h4>Serviços recomendados e investimento</h4><table class="tb"><thead><tr><th>Nº</th><th>Serviço</th><th>Atende os itens</th><th>Base de cálculo</th><th style="text-align:right">Valor</th></tr></thead><tbody>
+      ${O.linhas.map((l, i) => `<tr><td><b>${i + 1}</b></td><td><b>${esc(l.nome)}</b>${l.desc ? `<br><span class="hint">${esc(l.desc)}</span>` : ''}</td><td>${l.pend.length ? l.pend.join(', ') : '–'}</td><td>${esc(l.base)}</td><td style="text-align:right;white-space:nowrap">${l.valor == null ? 'sob consulta' : l.valor === 0 ? 'incluído' : `${l.ap ? 'a partir de ' : ''}${reais(l.valor)}`}</td></tr>`).join('')}
+      <tr><td colspan="4" style="text-align:right"><b>Total estimado${O.pendente ? ' (sem os itens sob consulta)' : ''}</b></td><td style="text-align:right;white-space:nowrap"><b>${reais(O.total)}</b></td></tr></tbody></table>
+      <p class="hint">Valores estimados a partir da análise remota (Fase 1), válidos por ${O.validade} dias. Escopo e quantidades são confirmados na Fase 2 (documentos e vistoria).${O.obs.length ? ' ' + O.obs.map(esc).join(' ') : ''}</p>`; })()}
   <div class="obs"><b>Próximo passo com a CS:</b> Fase 2 – Diagnóstico Ambiental Empresarial completo (matriz CS Nível 1 com documentos, condicionantes e vistoria), índice ICMA e plano 5W2H, unificado com esta Fase 1.</div>${blocoCS}`)}
 
 ${sec('Licenças ambientais do titular', `IAT – SGA/SIA · ${F(e.lic.length)} registro(s)`, tl, true, 'A')}
